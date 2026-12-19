@@ -40,6 +40,7 @@ export interface Spot {
   query?: string
   /** anteprima del luogo da Wikimedia Commons; 'none' se non trovata */
   previewUrl?: string
+  previewFonte?: 'unsplash' | 'wikimedia'
   createdAt: number
 }
 

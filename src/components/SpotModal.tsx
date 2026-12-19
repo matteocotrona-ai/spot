@@ -9,7 +9,7 @@ import { navUrl, isIOS, type Navigatore } from '@/lib/maps'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 import { haptic } from '@/hooks'
-import { previewOf, useSpotPreview } from '@/services/preview'
+import { previewLabel, previewOf, useSpotPreview } from '@/services/preview'
 import { LightStrip, Pill, PrimaryButton, SecondaryButton, ShotFrame, StatusBadge, inputCls } from './ui-kit'
 
 export function SpotModal() {
@@ -86,7 +86,7 @@ export function SpotModal() {
                     const s = shots.find((x) => x.variante === v)
                     return (
                       <div key={v} className="w-[62%] shrink-0 snap-center">
-                        <ShotFrame imageId={s?.imageId} previewUrl={previewOf(spot)} label={`${spot.nome} – ${VARIANTE_LABEL[v]}`}>
+                        <ShotFrame imageId={s?.imageId} previewUrl={previewOf(spot)} previewLabel={previewLabel(spot)} label={`${spot.nome} – ${VARIANTE_LABEL[v]}`}>
                           {s ? (
                             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-3 pt-10">
                               <p className="tnum text-[13px] font-semibold text-white">

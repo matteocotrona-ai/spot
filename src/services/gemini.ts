@@ -28,7 +28,7 @@ export async function generateJson(parts: Part[], temperature = 0.2): Promise<un
     }),
     })
   } catch {
-    throw new AiError('Gemini non è raggiungibile: controlla la connessione e riprova.')
+    throw new AiError('Gemini non Ã¨ raggiungibile: controlla la connessione e riprova.')
   }
   if (!res.ok) {
     const body = await res.text()
@@ -62,7 +62,7 @@ export async function verifyKey(key: string): Promise<string> {
   try {
     res = await fetch(`${API}/models?pageSize=200`, { headers: { 'x-goog-api-key': key } })
   } catch {
-    throw new AiError('Gemini non è raggiungibile: controlla la connessione.')
+    throw new AiError('Gemini non Ã¨ raggiungibile: controlla la connessione.')
   }
   if (!res.ok) throw new AiError(res.status === 400 || res.status === 403 ? 'Chiave non valida: ricopiala da Google AI Studio.' : `Gemini ha risposto con errore ${res.status}.`)
   const data = await res.json()
