@@ -120,7 +120,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   )
 }
 
-export const inputCls = 'w-full rounded-xl bg-white/6 px-3.5 py-3 text-[15px] text-white placeholder:text-zinc-500 outline-none focus:ring-2 focus:ring-shutter/60'
+export const inputCls = 'w-full rounded-xl bg-white/6 px-3.5 py-3 text-[16px] text-white placeholder:text-zinc-500 outline-none focus:ring-2 focus:ring-shutter/60'
 
 export function Empty({ title, text, action }: { title: string; text: string; action?: ReactNode }) {
   return (

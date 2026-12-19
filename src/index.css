@@ -76,6 +76,8 @@
     user-select: none;
   }
   input, textarea { -webkit-user-select: text; user-select: text; }
+  /* almeno 16px: sotto questa misura Safari su iPhone fa zoom quando tocchi il campo */
+  input, textarea, select { font-size: max(16px, 1em) !important; }
 }
 
 @utility glass {

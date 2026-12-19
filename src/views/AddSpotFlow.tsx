@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { AlertTriangle, CheckCircle2, ImagePlus, Loader2, Sparkles, XCircle } from 'lucide-react'
 import { useApp } from '@/state'
-import { useSpots } from '@/hooks'
+import { useSetting, useSpots } from '@/hooks'
 import {
   ACCESSO_LABEL,
   LUCE_LABEL,
@@ -79,6 +79,7 @@ const EMPTY: Form = {
 export function AddSpotFlow() {
   const { draft, clearDraft, openSpot, setTab } = useApp()
   const spots = useSpots()
+  const hasKey = !!useSetting('geminiKey')
   const fileRef = useRef<HTMLInputElement>(null)
   const [img, setImg] = useState<{ blob: Blob; thumb: Blob; url: string } | null>(null)
   const [busy, setBusy] = useState<'' | 'compress' | 'analyze' | 'locate' | 'save'>('')
@@ -294,7 +295,7 @@ export function AddSpotFlow() {
               {busy === 'analyze' ? <Loader2 className="size-4.5 animate-spin" /> : <Sparkles className="size-4.5" />}
               {busy === 'analyze' ? 'Analizzo… (fino a 30 s)' : busy === 'locate' ? 'Cerco il luogo…' : 'Analizza con Gemini'}
             </PrimaryButton>
-            <p className="text-[12px] text-zinc-500">Senza chiave Gemini puoi compilare la scheda a mano qui sotto.</p>
+            <p className="text-[12px] text-zinc-500">{hasKey ? 'Se Gemini è occupato riprovo da solo, anche con un modello di riserva.' : 'Senza chiave Gemini puoi compilare la scheda a mano qui sotto.'}</p>
           </div>
         </div>
 
