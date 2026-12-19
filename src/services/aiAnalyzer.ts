@@ -3,9 +3,10 @@ import { blobToBase64 } from '@/lib/images'
 import { generateJson } from './gemini'
 
 const str = z.string().catch('')
+const bool = z.preprocess((v) => (typeof v === 'string' ? v.toLowerCase() === 'true' || v.toLowerCase() === 'si' : v), z.boolean()).catch(true)
 
 export const AnalysisSchema = z.object({
-  accettata: z.boolean(),
+  accettata: bool,
   motivi_scarto: z.array(z.string()).catch([]),
   avvisi: z.array(z.string()).catch([]),
   luogo: z.object({
@@ -15,7 +16,7 @@ export const AnalysisSchema = z.object({
     sicurezza: z.enum(['alta', 'media', 'bassa']).catch('bassa'),
     accessibilita: z.enum(['pubblico', 'privato', 'pagamento']).catch('pubblico'),
     timezone: str,
-  }),
+  }).catch({ nome: '', citta: '', landmark: '', sicurezza: 'bassa', accessibilita: 'pubblico', timezone: '' }),
   variante: z.enum(['giorno', 'notte', 'candid']).catch('giorno'),
   luce: z.enum(['giorno', 'golden', 'tramonto', 'blue', 'notte']).catch('giorno'),
   posa: z.enum(['spalle', 'camminata', 'candid', 'profilo']).catch('spalle'),
@@ -38,7 +39,7 @@ Analizza la foto allegata e rispondi SOLO con un oggetto JSON con questa forma e
  "accettata": boolean,
  "motivi_scarto": string[],
  "avvisi": string[],
- "luogo": {"nome": string, "citta": string, "landmark": string, "sicurezza": "alta"|"media"|"bassa", "accessibilita": "pubblico"|"privato"|"pagamento", "timezone": string (IANA, es. "Europe/Rome")},
+ "luogo": {"nome": string, "citta": string, "landmark": string (nome ufficiale in inglese, es. "Tower Bridge"), "sicurezza": "alta"|"media"|"bassa", "accessibilita": "pubblico"|"privato"|"pagamento", "timezone": string (IANA, es. "Europe/Rome")},
  "variante": "giorno"|"notte"|"candid",
  "luce": "giorno"|"golden"|"tramonto"|"blue"|"notte",
  "posa": "spalle"|"camminata"|"candid"|"profilo",
@@ -57,6 +58,7 @@ Regole di stile dell'archivio:
 - Corpo quasi intero con le scarpe visibili: l'outfit streetwear è protagonista.
 - Sfondo: un solo elemento iconico e riconoscibile, pulito.
 Scarta (accettata=false, con motivi brevi) se: luogo non riconoscibile; corpo tagliato male o scarpe tagliate/al buio; grafica posteriore coperta (zaino, capelli, braccio) o tagliata; outfit che si confonde con lo sfondo; luce illeggibile; posa frontale rigida; luogo chiaramente privato.
+Spesso la foto è uno screenshot di Instagram, Pinterest o TikTok: ignora l'interfaccia dell'app (icone, testo, barre) e valuta solo la foto. Non scartare per il formato se la foto dentro lo screenshot è verticale.
 Se sembra un fotomontaggio o un'immagine generata, NON scartare: aggiungi un avviso.
 variante: "candid" se la posa è candid/profilo; altrimenti "giorno" o "notte" (sera, tramonto, blue hour = "notte").
 Tutti i testi in italiano, brevi e pratici. Se non sei sicuro del luogo usa sicurezza "bassa" e lascia "nome" con la tua ipotesi migliore.`
@@ -64,7 +66,7 @@ Tutti i testi in italiano, brevi e pratici. Se non sei sicuro del luogo usa sicu
 export async function analyzePhoto(image: Blob): Promise<Analysis> {
   const data = await blobToBase64(image)
   const raw = await generateJson([{ text: PROMPT }, { inline_data: { mime_type: image.type || 'image/jpeg', data } }])
-  const parsed = AnalysisSchema.safeParse(raw)
+  const parsed = AnalysisSchema.safeParse(Array.isArray(raw) ? raw[0] : raw)
   if (!parsed.success) throw new Error('La scheda restituita da Gemini è incompleta. Riprova.')
   return parsed.data
 }

@@ -34,6 +34,12 @@ export interface Spot {
   note: string
   timezone: string
   perche?: string
+  /** nome ufficiale (inglese) del landmark, per le ricerche */
+  landmark?: string
+  hashtag?: string
+  query?: string
+  /** anteprima del luogo da Wikimedia Commons; 'none' se non trovata */
+  previewUrl?: string
   createdAt: number
 }
 

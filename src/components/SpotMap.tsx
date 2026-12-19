@@ -103,6 +103,12 @@ export function SpotMap() {
         </div>
       </div>
 
+      {spots.length === 0 && (
+        <div className="glass absolute inset-x-4 top-1/3 z-[400] rounded-2xl p-4 text-center">
+          <p className="text-[16px] font-semibold">Ancora nessuno spot</p>
+          <p className="mt-1 text-[13px] text-zinc-400">Vai su Scopri e scrivi una città, oppure carica una foto da Aggiungi.</p>
+        </div>
+      )}
       <div className="absolute right-4 bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+16px)] z-[400] flex flex-col gap-3">
         <IconButton label="Luce di oggi" onClick={() => setLightOpen((v) => !v)} className={lightOpen ? 'bg-white text-ink' : ''}>
           <SunMedium className="size-5" />

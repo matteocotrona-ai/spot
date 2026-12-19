@@ -17,26 +17,39 @@ type Part = { text: string } | { inline_data: { mime_type: string; data: string 
 /** Chiamata a Gemini che restituisce JSON (testo da validare con zod) */
 export async function generateJson(parts: Part[], temperature = 0.2): Promise<unknown> {
   const { key, model } = await keyAndModel()
-  const res = await fetch(`${API}/models/${model}:generateContent`, {
+  let res: Response
+  try {
+    res = await fetch(`${API}/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify({
       contents: [{ role: 'user', parts }],
       generationConfig: { responseMimeType: 'application/json', temperature },
     }),
-  })
+    })
+  } catch {
+    throw new AiError('Gemini non � raggiungibile: controlla la connessione e riprova.')
+  }
   if (!res.ok) {
     const body = await res.text()
+    let detail = ''
+    try {
+      detail = JSON.parse(body)?.error?.message ?? ''
+    } catch {
+      /* risposta non JSON */
+    }
     if (res.status === 429) throw new AiError('Limite gratuito di Gemini raggiunto per ora. Riprova tra qualche minuto.')
-    if (res.status === 400 && body.includes('API key')) throw new AiError('La chiave Gemini non è valida. Controllala in Impostazioni.')
+    if ((res.status === 400 || res.status === 403) && /API key|API_KEY/.test(body)) throw new AiError('La chiave Gemini non è valida. Controllala in Impostazioni.')
     if (res.status === 404) throw new AiError(`Il modello "${model}" non esiste più. Premi "Verifica" in Impostazioni per sceglierne uno.`)
-    throw new AiError(`Gemini ha risposto con errore ${res.status}.`)
+    throw new AiError(`Gemini ha risposto con errore ${res.status}${detail ? `: ${detail}` : '.'}`)
   }
   const data = await res.json()
   const text: string | undefined = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('')
   if (!text) throw new AiError('Gemini non ha restituito una risposta. Riprova con un’altra foto.')
   try {
-    return JSON.parse(text.replace(/^```json\s*|```$/g, ''))
+    const clean = text.replace(/^[\s\S]*?```json\s*|```[\s\S]*$/g, '').trim()
+    const start = clean.search(/[[{]/)
+    return JSON.parse(start > 0 ? clean.slice(start) : clean)
   } catch {
     throw new AiError('La risposta di Gemini non era leggibile. Riprova.')
   }
@@ -44,8 +57,14 @@ export async function generateJson(parts: Part[], temperature = 0.2): Promise<un
 
 /** Verifica la chiave e sceglie il modello Flash più recente disponibile */
 export async function verifyKey(key: string): Promise<string> {
-  const res = await fetch(`${API}/models?pageSize=200`, { headers: { 'x-goog-api-key': key } })
-  if (!res.ok) throw new AiError('Chiave non valida o servizio non raggiungibile.')
+  if (!key) throw new AiError('Incolla prima la chiave Gemini.')
+  let res: Response
+  try {
+    res = await fetch(`${API}/models?pageSize=200`, { headers: { 'x-goog-api-key': key } })
+  } catch {
+    throw new AiError('Gemini non � raggiungibile: controlla la connessione.')
+  }
+  if (!res.ok) throw new AiError(res.status === 400 || res.status === 403 ? 'Chiave non valida: ricopiala da Google AI Studio.' : `Gemini ha risposto con errore ${res.status}.`)
   const data = await res.json()
   const names: string[] = (data.models ?? [])
     .filter((m: { supportedGenerationMethods?: string[] }) => m.supportedGenerationMethods?.includes('generateContent'))

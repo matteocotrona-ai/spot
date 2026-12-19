@@ -65,12 +65,17 @@ export function StatusBadge({ stato }: { stato: SpotStato }) {
 }
 
 /** Foto 9:16 o segnaposto se non c'è ancora un'immagine */
-export function ShotFrame({ imageId, kind = 'thumb', className, label, children }: { imageId?: string; kind?: 'thumb' | 'blob'; className?: string; label?: string; children?: ReactNode }) {
+export function ShotFrame({ imageId, previewUrl, kind = 'thumb', className, label, children }: { imageId?: string; previewUrl?: string; kind?: 'thumb' | 'blob'; className?: string; label?: string; children?: ReactNode }) {
   const url = useImageUrl(imageId, kind)
   return (
     <div className={cn('relative aspect-[9/16] overflow-hidden rounded-2xl bg-zinc-900', className)}>
       {url ? (
         <motion.img initial={{ opacity: 0 }} animate={{ opacity: 1 }} src={url} alt={label ?? ''} className="absolute inset-0 size-full object-cover" draggable={false} />
+      ) : previewUrl ? (
+        <>
+          <motion.img initial={{ opacity: 0 }} animate={{ opacity: 1 }} src={previewUrl} alt={label ?? ''} className="absolute inset-0 size-full object-cover" draggable={false} />
+          <span className="absolute top-2 left-2 rounded-full bg-black/55 px-2 py-0.5 text-[10px] text-zinc-200 backdrop-blur">Anteprima del luogo</span>
+        </>
       ) : (
         <div className="absolute inset-0 grid place-items-center bg-[radial-gradient(120%_80%_at_50%_100%,#27272a,#09090b)] p-4 text-center">
           <div className="space-y-1">

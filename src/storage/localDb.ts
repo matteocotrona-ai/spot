@@ -1,6 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { Setting, Shot, Spot, StoredImage } from '@/data/types'
-import { SEED_SHOTS, SEED_SPOTS } from '@/data/spots'
 
 export const db = new Dexie('spot-regista') as Dexie & {
   spots: EntityTable<Spot, 'id'>
@@ -16,10 +15,18 @@ db.version(1).stores({
   settings: 'key',
 })
 
-db.on('populate', (tx) => {
-  tx.table('spots').bulkAdd(SEED_SPOTS)
-  tx.table('shots').bulkAdd(SEED_SHOTS)
-})
+// v2: niente più spot di esempio. Tolgo quelli della v1 se non contengono foto dell'utente.
+const SEED_IDS = ['lon-cabina-bigben', 'lon-tower-bridge', 'rom-colosseo', 'tar-lungomare', 'tar-ponte-girevole']
+db.version(2)
+  .stores({ spots: 'id, citta', shots: 'id, spotId, [spotId+variante]', images: 'id', settings: 'key' })
+  .upgrade(async (tx) => {
+    for (const id of SEED_IDS) {
+      const shots = await tx.table('shots').where({ spotId: id }).toArray()
+      if (shots.some((s: { imageId?: string; createdAt: number }) => s.imageId)) continue
+      await tx.table('shots').where({ spotId: id }).delete()
+      await tx.table('spots').delete(id)
+    }
+  })
 
 export const uid = () => crypto.randomUUID()
 

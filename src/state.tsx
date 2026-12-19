@@ -9,6 +9,7 @@ export interface InspoTarget {
   lat: number
   lng: number
   query: string
+  hashtag?: string
   spotId?: string
 }
 

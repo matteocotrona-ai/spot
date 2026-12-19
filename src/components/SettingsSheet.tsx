@@ -34,7 +34,19 @@ function KeyField({ k, label, help, href }: { k: string; label: string; help: st
   const v = useSetting(k)
   return (
     <Field label={label}>
-      <input type="password" autoComplete="off" defaultValue={v} key={v === undefined ? 'l' : 'r'} onBlur={(e) => setSetting(k, e.target.value.trim())} className={inputCls} placeholder="Incolla la chiave" />
+      <input
+        id={`key-${k}`}
+        type="password"
+        autoComplete="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        defaultValue={v}
+        key={v === undefined ? 'l' : 'r'}
+        onChange={(e) => setSetting(k, e.target.value.trim())}
+        className={inputCls}
+        placeholder="Incolla la chiave"
+      />
+      {v ? <span className="block text-[12px] text-verified">Chiave salvata</span> : null}
       <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12px] text-zinc-400 underline-offset-2 hover:underline">
         {help} <ExternalLink className="size-3" />
       </a>
@@ -57,7 +69,9 @@ function SettingsBody() {
   const verify = async () => {
     setMsg('Verifico…')
     try {
-      const key = (await db.settings.get('geminiKey'))?.value ?? ''
+      const input = document.getElementById('key-geminiKey') as HTMLInputElement | null
+      const key = input?.value.trim() || ((await db.settings.get('geminiKey'))?.value ?? '')
+      await setSetting('geminiKey', key)
       const m = await verifyKey(key)
       await setSetting('geminiModel', m)
       setMsg(`Chiave valida. Modello: ${m}`)

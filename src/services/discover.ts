@@ -13,6 +13,7 @@ const Candidate = z.object({
   lat: z.number(),
   lng: z.number(),
   query_ricerca: z.string().catch(''),
+  hashtag: z.string().catch(''),
 })
 
 export type Candidate = z.infer<typeof Candidate> & { coordFonte: 'osm' | 'ai' }
@@ -24,7 +25,7 @@ export async function proposeSpots(citta: string, esclusi: string[], quanti: num
         text: `Proponi ${quanti} spot fotografici a ${citta} per un archivio personale di foto street/travel verticali 9:16 con outfit streetwear.
 Ogni spot deve avere UN solo elemento iconico e riconoscibile sullo sfondo, spazio per una persona di spalle o in camminata a corpo intero, e un punto preciso dove mettersi.
 Preferisci luoghi pubblici e gratuiti. Includi anche spot meno ovvi ma riconoscibili. Evita questi già presenti: ${esclusi.join(', ') || 'nessuno'}.
-Rispondi solo con JSON: {"timezone": string IANA, "candidati": [{"nome": string (nome breve del punto di scatto), "landmark": string, "perche": string (una frase), "luce_migliore": string, "variante": "giorno"|"notte"|"candid", "accessibilita": "pubblico"|"privato"|"pagamento", "lat": number, "lng": number (punto dove stare, il più preciso possibile), "query_ricerca": string (parole chiave in inglese per cercare foto simili, es. "tower bridge night street style back view")}]}
+Rispondi solo con JSON: {"timezone": string IANA, "candidati": [{"nome": string (nome breve del punto di scatto), "landmark": string, "perche": string (una frase), "luce_migliore": string, "variante": "giorno"|"notte"|"candid", "accessibilita": "pubblico"|"privato"|"pagamento", "lat": number, "lng": number (punto dove stare, il più preciso possibile), "landmark": string (nome ufficiale in inglese), "query_ricerca": string (parole chiave in inglese per cercare foto simili, es. "tower bridge night street style back view"), "hashtag": string (hashtag Instagram più usato per il landmark, senza #)}]}
 Testi in italiano.`,
       },
     ],

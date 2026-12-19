@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { haptic } from '@/hooks'
 import { Empty, LightStrip, Pill, PrimaryButton, ShotFrame } from '@/components/ui-kit'
 import { useApp } from '@/state'
+import { previewOf } from '@/services/preview'
 
 const LUCE_ORDER: Luce[] = ['giorno', 'golden', 'tramonto', 'blue', 'notte']
 const MAX = 5
@@ -85,7 +86,7 @@ export function PhotoWalkPlanner() {
               const cover = mine.find((x) => x.imageId) ?? mine[0]
               return (
                 <button key={s.id} onClick={() => toggle(s)} disabled={!mine.length} className="w-28 shrink-0 text-left disabled:opacity-40">
-                  <ShotFrame imageId={cover?.imageId} className={cn('rounded-xl ring-2 transition', on ? 'ring-shutter' : 'ring-transparent')}>
+                  <ShotFrame imageId={cover?.imageId} previewUrl={previewOf(s)} className={cn('rounded-xl ring-2 transition', on ? 'ring-shutter' : 'ring-transparent')}>
                     {on && (
                       <span className="absolute top-2 right-2 grid size-6 place-items-center rounded-full bg-shutter text-ink">
                         <Check className="size-4" strokeWidth={3} />

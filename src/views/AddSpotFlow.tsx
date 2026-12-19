@@ -201,6 +201,7 @@ export function AddSpotFlow() {
           pianoB: '',
           note: '',
           timezone: form.timezone,
+          landmark: analysis?.luogo.landmark || undefined,
           createdAt: Date.now(),
         })
       }
@@ -291,7 +292,7 @@ export function AddSpotFlow() {
             )}
             <PrimaryButton disabled={!img || !!busy} onClick={analyze}>
               {busy === 'analyze' ? <Loader2 className="size-4.5 animate-spin" /> : <Sparkles className="size-4.5" />}
-              {busy === 'analyze' ? 'Analizzo…' : 'Analizza con Gemini'}
+              {busy === 'analyze' ? 'Analizzo… (fino a 30 s)' : busy === 'locate' ? 'Cerco il luogo…' : 'Analizza con Gemini'}
             </PrimaryButton>
             <p className="text-[12px] text-zinc-500">Senza chiave Gemini puoi compilare la scheda a mano qui sotto.</p>
           </div>

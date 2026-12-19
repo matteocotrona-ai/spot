@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Drawer } from 'vaul'
 import { ExternalLink, Loader2, Sparkles, X } from 'lucide-react'
 import { useApp } from '@/state'
-import { fetchBlob, flickrNear, searchLinks, unsplashSearch, type InspoPhoto } from '@/services/inspiration'
+import { commonsNear, fetchBlob, flickrNear, searchLinks, unsplashSearch, type InspoPhoto } from '@/services/inspiration'
 import { filterByStyle } from '@/services/aiAnalyzer'
 import { useSetting } from '@/hooks'
 import { cn } from '@/lib/utils'
@@ -24,17 +24,19 @@ export function InspirationPanel() {
     setKept(null)
     setErrors([])
     setLoading(true)
-    Promise.allSettled([flickrNear(t.lat, t.lng), unsplashSearch(t.query)]).then((r) => {
+    Promise.allSettled([flickrNear(t.lat, t.lng), unsplashSearch(t.query || `${t.landmark} ${t.citta}`), commonsNear(t.lat, t.lng, 40, t.landmark)]).then((r) => {
       const ok: InspoPhoto[] = []
       const errs: string[] = []
       r.forEach((x) => (x.status === 'fulfilled' ? ok.push(...x.value) : errs.push((x.reason as Error).message)))
       // alterna le fonti
       const fl = ok.filter((p) => p.fonte === 'Flickr')
       const un = ok.filter((p) => p.fonte === 'Unsplash')
+      const wm = ok.filter((p) => p.fonte === 'Wikimedia')
       const mixed: InspoPhoto[] = []
-      for (let i = 0; i < Math.max(fl.length, un.length); i++) {
+      for (let i = 0; i < Math.max(fl.length, un.length, wm.length); i++) {
         if (fl[i]) mixed.push(fl[i])
         if (un[i]) mixed.push(un[i])
+        if (wm[i]) mixed.push(wm[i])
       }
       setPhotos(mixed)
       setErrors(errs)
@@ -92,20 +94,21 @@ export function InspirationPanel() {
               </div>
 
               <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto px-4 pb-8">
-                <div className="flex gap-2">
-                  {searchLinks(t.query, t.landmark).map((l) => (
-                    <a key={l.label} href={l.url} target="_blank" rel="noreferrer" className="flex h-10 flex-1 items-center justify-center gap-1 rounded-xl bg-white/6 text-[13px]">
+                <div className="grid grid-cols-2 gap-2">
+                  {searchLinks(t).map((l) => (
+                    <a key={l.label} href={l.url} target="_blank" rel="noreferrer" className="flex h-10 min-w-0 items-center justify-center gap-1 truncate rounded-xl bg-white/6 px-2 text-[13px]">
                       {l.label} <ExternalLink className="size-3" />
                     </a>
                   ))}
                 </div>
-                <p className="text-[12px] text-zinc-500">Da Instagram, Pinterest e Google: fai uno screenshot e caricalo in Aggiungi.</p>
+                <p className="text-[12px] text-zinc-500">Pinterest e TikTok trovano meglio le foto di spalle con outfit; Instagram cerca solo per hashtag. Trovata quella giusta, fai uno screenshot e caricalo in Aggiungi.</p>
 
-                {noKeys ? (
-                  <button onClick={() => (openInspiration(null), setSettingsOpen(true))} className="w-full rounded-2xl bg-white/5 p-4 text-left text-[14px] text-zinc-300">
-                    Per vedere qui le foto di altri aggiungi una chiave Flickr o Unsplash in Impostazioni.
+                {noKeys && (
+                  <button onClick={() => (openInspiration(null), setSettingsOpen(true))} className="w-full rounded-2xl bg-white/5 p-3 text-left text-[13px] text-zinc-400">
+                    Qui sotto vedi foto libere di Wikimedia scattate in questo punto. Con una chiave Flickr o Unsplash (Impostazioni) ne arrivano molte di più.
                   </button>
-                ) : (
+                )}
+                {(
                   <>
                     {photos.length > 0 && (
                       <button onClick={kept ? () => setKept(null) : filterAi} disabled={filtering} className={cn('flex h-10 w-full items-center justify-center gap-2 rounded-xl text-[14px] font-medium', kept ? 'bg-white text-ink' : 'bg-white/8')}>

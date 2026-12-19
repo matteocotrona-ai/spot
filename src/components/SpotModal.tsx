@@ -9,6 +9,7 @@ import { navUrl, isIOS, type Navigatore } from '@/lib/maps'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 import { haptic } from '@/hooks'
+import { previewOf, useSpotPreview } from '@/services/preview'
 import { LightStrip, Pill, PrimaryButton, SecondaryButton, ShotFrame, StatusBadge, inputCls } from './ui-kit'
 
 export function SpotModal() {
@@ -18,6 +19,7 @@ export function SpotModal() {
   const [variante, setVariante] = useState<Variante>('giorno')
   const [checked, setChecked] = useState<Set<number>>(new Set())
   const scroller = useRef<HTMLDivElement>(null)
+  useSpotPreview(spot)
 
   useEffect(() => {
     if (!spotId) return
@@ -84,7 +86,7 @@ export function SpotModal() {
                     const s = shots.find((x) => x.variante === v)
                     return (
                       <div key={v} className="w-[62%] shrink-0 snap-center">
-                        <ShotFrame imageId={s?.imageId} label={`${spot.nome} – ${VARIANTE_LABEL[v]}`}>
+                        <ShotFrame imageId={s?.imageId} previewUrl={previewOf(spot)} label={`${spot.nome} – ${VARIANTE_LABEL[v]}`}>
                           {s ? (
                             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-3 pt-10">
                               <p className="tnum text-[13px] font-semibold text-white">
@@ -94,7 +96,7 @@ export function SpotModal() {
                             </div>
                           ) : (
                             <button onClick={() => startAdd({ spotId: spot.id })} className="absolute inset-0 grid place-items-center">
-                              <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-2 text-[13px]">
+                              <span className="flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-2 text-[13px] backdrop-blur">
                                 <Plus className="size-4" /> Foto {VARIANTE_LABEL[v]}
                               </span>
                             </button>
@@ -191,7 +193,7 @@ export function SpotModal() {
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
-                    <button onClick={() => openInspiration({ spotId: spot.id, nome: spot.nome, citta: spot.citta, landmark: spot.nome, lat: spot.lat, lng: spot.lng, query: `${spot.nome} ${spot.citta} street style` })} className="flex h-11 items-center justify-center gap-2 rounded-xl bg-white/6 text-[14px]">
+                    <button onClick={() => openInspiration({ spotId: spot.id, nome: spot.nome, citta: spot.citta, landmark: spot.landmark || spot.nome, hashtag: spot.hashtag, lat: spot.lat, lng: spot.lng, query: spot.query || '' })} className="flex h-11 items-center justify-center gap-2 rounded-xl bg-white/6 text-[14px]">
                       <Images className="size-4" /> Ispirazione
                     </button>
                     <button

@@ -6,7 +6,7 @@ export interface InspoPhoto {
   full: string
   autore: string
   pagina: string
-  fonte: 'Flickr' | 'Unsplash'
+  fonte: 'Flickr' | 'Unsplash' | 'Wikimedia'
 }
 
 export async function flickrNear(lat: number, lng: number): Promise<InspoPhoto[]> {
@@ -74,11 +74,66 @@ export async function fetchBlob(url: string): Promise<Blob | null> {
   }
 }
 
-export function searchLinks(q: string, landmark: string) {
-  const tag = landmark.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '')
+type CommonsPage = { pageid: number; title: string; index?: number; imageinfo?: { thumburl: string; width: number; height: number; descriptionurl: string; extmetadata?: { Artist?: { value: string } } }[] }
+
+async function commonsQuery(params: Record<string, string>, keyword: string): Promise<InspoPhoto[]> {
+  const p = new URLSearchParams({ action: 'query', format: 'json', origin: '*', prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiextmetadatafilter: 'Artist', iiurlwidth: '720', ...params })
+  const res = await fetch(`https://commons.wikimedia.org/w/api.php?${p}`)
+  if (!res.ok) throw new Error('Wikimedia non risponde.')
+  const data = await res.json()
+  const words = keyword.toLowerCase().split(/\s+/).filter((w) => w.length > 3)
+  return Object.values((data.query?.pages ?? {}) as Record<string, CommonsPage>)
+    .filter((pg) => pg.imageinfo?.[0]?.thumburl && /\.(jpe?g|png|webp)$/i.test(pg.title))
+    .map((pg) => {
+      const i = pg.imageinfo![0]
+      const t = pg.title.toLowerCase()
+      // landmark nel titolo > formato verticale > ordine originale
+      const score = (words.length && words.every((w) => t.includes(w)) ? 4 : words.some((w) => t.includes(w)) ? 2 : 0) + (i.height > i.width ? 1 : 0) - (pg.index ?? 0) / 1000
+      return { pg, score }
+    })
+    .sort((a, b) => b.score - a.score)
+    .map(({ pg }) => {
+      const i = pg.imageinfo![0]
+      return {
+        id: `wm-${pg.pageid}`,
+        thumb: i.thumburl,
+        full: i.thumburl,
+        autore: (i.extmetadata?.Artist?.value ?? 'Wikimedia').replace(/<[^>]+>/g, '').trim().slice(0, 40) || 'Wikimedia',
+        pagina: i.descriptionurl,
+        fonte: 'Wikimedia' as const,
+      }
+    })
+}
+
+/** Foto libere di Wikimedia Commons: per nome del luogo e scattate entro 400 m (senza chiave) */
+export async function commonsNear(lat: number, lng: number, limit = 40, keyword = ''): Promise<InspoPhoto[]> {
+  const [byName, near] = await Promise.all([
+    keyword ? commonsQuery({ generator: 'search', gsrsearch: `${keyword} filetype:bitmap`, gsrnamespace: '6', gsrlimit: String(limit) }, keyword).catch(() => []) : Promise.resolve([]),
+    commonsQuery({ generator: 'geosearch', ggscoord: `${lat}|${lng}`, ggsradius: '400', ggsnamespace: '6', ggslimit: String(limit) }, keyword),
+  ])
+  const seen = new Set<string>()
+  return [...byName, ...near].filter((p) => !seen.has(p.id) && !!seen.add(p.id))
+}
+
+const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '')
+
+export interface SearchTarget {
+  nome: string
+  citta: string
+  landmark?: string
+  hashtag?: string
+  query?: string
+}
+
+/** Ricerche già impostate per trovare foto nello stile giusto sui social */
+export function searchLinks(t: SearchTarget) {
+  const place = `${t.landmark || t.nome} ${t.citta}`.trim()
+  const tag = slug(t.hashtag || t.landmark || t.nome)
+  const style = t.query || `${place} photo spot outfit`
   return [
-    { label: 'Instagram', url: `https://www.instagram.com/explore/tags/${tag}/` },
-    { label: 'Pinterest', url: `https://www.pinterest.com/search/pins/?q=${encodeURIComponent(q)}` },
-    { label: 'Google Immagini', url: `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}` },
+    { label: 'Pinterest', url: `https://www.pinterest.com/search/pins/?q=${encodeURIComponent(`${place} photo spot outfit back view`)}` },
+    { label: 'TikTok', url: `https://www.tiktok.com/search?q=${encodeURIComponent(`${place} photo spot`)}` },
+    { label: `Instagram #${tag}`, url: `https://www.instagram.com/explore/tags/${tag}/` },
+    { label: 'Google Immagini', url: `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(`${style} street style back view`)}` },
   ]
 }

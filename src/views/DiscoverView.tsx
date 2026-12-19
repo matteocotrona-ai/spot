@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { commonsNear } from '@/services/inspiration'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Images, Loader2, MapPin, Plus, Sparkles, X } from 'lucide-react'
 import { useSpots } from '@/hooks'
@@ -52,6 +53,9 @@ export function DiscoverView() {
       note: c.luce_migliore ? `Luce migliore: ${c.luce_migliore}` : '',
       timezone: tz || deviceTz(),
       perche: c.perche,
+      landmark: c.landmark || undefined,
+      hashtag: c.hashtag || undefined,
+      query: c.query_ricerca || undefined,
       createdAt: Date.now(),
     })
     setList((l) => l.filter((x) => x !== c))
@@ -104,6 +108,7 @@ export function DiscoverView() {
                       <X className="size-4" />
                     </button>
                   </div>
+                  <CandidatePreview lat={c.lat} lng={c.lng} keyword={c.landmark || c.nome} />
                   <div className="mt-2.5 flex flex-wrap gap-1.5 text-[12px]">
                     <span className="rounded-lg bg-white/6 px-2 py-1 text-zinc-300">{VARIANTE_LABEL[c.variante]}</span>
                     {c.luce_migliore && <span className="rounded-lg bg-white/6 px-2 py-1 text-golden">{c.luce_migliore}</span>}
@@ -114,7 +119,7 @@ export function DiscoverView() {
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <button
-                      onClick={() => openInspiration({ nome: c.nome, citta: cityOfList, landmark: c.landmark || c.nome, lat: c.lat, lng: c.lng, query: c.query_ricerca || `${c.nome} ${cityOfList}` })}
+                      onClick={() => openInspiration({ nome: c.nome, citta: cityOfList, landmark: c.landmark || c.nome, hashtag: c.hashtag, lat: c.lat, lng: c.lng, query: c.query_ricerca })}
                       className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-white/8 text-[14px]"
                     >
                       <Images className="size-4" /> Foto
@@ -136,6 +141,26 @@ export function DiscoverView() {
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+/** Tre foto del luogo (Wikimedia) per capire subito com'è lo spot */
+function CandidatePreview({ lat, lng, keyword }: { lat: number; lng: number; keyword: string }) {
+  const [urls, setUrls] = useState<string[] | null>(null)
+  useEffect(() => {
+    commonsNear(lat, lng, 25, keyword)
+      .then((l) => setUrls(l.slice(0, 3).map((p) => p.thumb)))
+      .catch(() => setUrls([]))
+  }, [lat, lng, keyword])
+  if (urls && urls.length === 0) return null
+  return (
+    <div className="mt-3 grid grid-cols-3 gap-1.5">
+      {(urls ?? [0, 1, 2]).map((u, i) => (
+        <div key={i} className="aspect-[3/4] overflow-hidden rounded-xl bg-white/5">
+          {typeof u === 'string' && <img src={u} alt="" loading="lazy" className="size-full object-cover" />}
+        </div>
+      ))}
     </div>
   )
 }
