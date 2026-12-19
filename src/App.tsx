@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { AppProvider, useApp, type Tab } from '@/state'
 import { TabBar } from '@/components/TabBar'
 import { SpotMap } from '@/components/SpotMap'
@@ -10,7 +10,7 @@ import { FeedView } from '@/views/FeedView'
 import { DiscoverView } from '@/views/DiscoverView'
 import { AddSpotFlow } from '@/views/AddSpotFlow'
 import { PhotoWalkPlanner } from '@/views/PhotoWalkPlanner'
-import { requestPersistence } from '@/storage/localDb'
+import { DB_BLOCKED_MSG, requestPersistence } from '@/storage/localDb'
 import { cn } from '@/lib/utils'
 
 const VIEWS: Record<Tab, () => React.ReactElement> = {
@@ -23,8 +23,12 @@ const VIEWS: Record<Tab, () => React.ReactElement> = {
 
 function Shell() {
   const { tab } = useApp()
+  const [blocked, setBlocked] = useState(false)
   useEffect(() => {
     requestPersistence()
+    const h = () => setBlocked(true)
+    window.addEventListener('db-blocked', h)
+    return () => window.removeEventListener('db-blocked', h)
   }, [])
   return (
     <div className="fixed inset-0 overflow-hidden bg-ink">
@@ -37,6 +41,7 @@ function Shell() {
           </section>
         )
       })}
+      {blocked && <div className="pt-safe fixed inset-x-0 top-0 z-[900] bg-golden px-4 py-3 text-[13px] font-medium text-ink">{DB_BLOCKED_MSG}</div>}
       <TabBar />
       <SpotModal />
       <InspirationPanel />

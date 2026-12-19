@@ -21,13 +21,15 @@ export async function generateJson(parts: Part[], temperature = 0.2): Promise<un
   try {
     res = await fetch(`${API}/models/${model}:generateContent`, {
     method: 'POST',
+    signal: AbortSignal.timeout(90000),
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify({
       contents: [{ role: 'user', parts }],
       generationConfig: { responseMimeType: 'application/json', temperature },
     }),
     })
-  } catch {
+  } catch (e) {
+    if ((e as Error).name === 'TimeoutError') throw new AiError('Gemini non ha risposto in 90 secondi. Riprova, magari con una connessione migliore.')
     throw new AiError('Gemini non è raggiungibile: controlla la connessione e riprova.')
   }
   if (!res.ok) {
@@ -60,8 +62,9 @@ export async function verifyKey(key: string): Promise<string> {
   if (!key) throw new AiError('Incolla prima la chiave Gemini.')
   let res: Response
   try {
-    res = await fetch(`${API}/models?pageSize=200`, { headers: { 'x-goog-api-key': key } })
-  } catch {
+    res = await fetch(`${API}/models?pageSize=200`, { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(15000) })
+  } catch (e) {
+    if ((e as Error).name === 'TimeoutError') throw new AiError('Gemini non risponde (15 s). Controlla la connessione e riprova.')
     throw new AiError('Gemini non è raggiungibile: controlla la connessione.')
   }
   if (!res.ok) throw new AiError(res.status === 400 || res.status === 403 ? 'Chiave non valida: ricopiala da Google AI Studio.' : `Gemini ha risposto con errore ${res.status}.`)

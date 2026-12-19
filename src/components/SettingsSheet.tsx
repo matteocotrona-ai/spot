@@ -3,7 +3,7 @@ import { Drawer } from 'vaul'
 import { Download, ExternalLink, Upload, X } from 'lucide-react'
 import { useApp } from '@/state'
 import { useSetting } from '@/hooks'
-import { db, requestPersistence, setSetting } from '@/storage/localDb'
+import { db, getSetting, requestPersistence, setSetting } from '@/storage/localDb'
 import { downloadBlob, exportZip, importZip } from '@/storage/backup'
 import { DEFAULT_MODEL, verifyKey } from '@/services/gemini'
 import { Field, Pill, PrimaryButton, inputCls } from './ui-kit'
@@ -70,9 +70,11 @@ function SettingsBody() {
     setMsg('Verifico…')
     try {
       const input = document.getElementById('key-geminiKey') as HTMLInputElement | null
-      const key = input?.value.trim() || ((await db.settings.get('geminiKey'))?.value ?? '')
-      await setSetting('geminiKey', key)
+      const key = input?.value.trim() || (await getSetting('geminiKey'))
+      // prima la rete, poi il salvataggio: così un database bloccato non blocca la verifica
       const m = await verifyKey(key)
+      setMsg(`Chiave valida. Modello: ${m}. Salvo…`)
+      await setSetting('geminiKey', key)
       await setSetting('geminiModel', m)
       setMsg(`Chiave valida. Modello: ${m}`)
     } catch (e) {

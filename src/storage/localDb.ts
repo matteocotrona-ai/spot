@@ -28,14 +28,33 @@ db.version(2)
     }
   })
 
+// Se un'altra copia dell'app (vecchia versione) tiene aperto il database, l'aggiornamento resta bloccato
+export const DB_BLOCKED_MSG = 'Un’altra copia dell’app è ancora aperta e blocca i dati. Chiudi l’app dal multitasking e anche la scheda in Safari/Chrome, poi riaprila.'
+db.on('blocked', () => window.dispatchEvent(new CustomEvent('db-blocked')))
+db.on('versionchange', () => {
+  db.close()
+  location.reload()
+  return false
+})
+
+export function withTimeout<T>(p: Promise<T>, ms: number, msg: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(msg)), ms)
+    p.then(
+      (v) => (clearTimeout(t), resolve(v)),
+      (e) => (clearTimeout(t), reject(e)),
+    )
+  })
+}
+
 export const uid = () => crypto.randomUUID()
 
 export async function getSetting(key: string): Promise<string> {
-  return (await db.settings.get(key))?.value ?? ''
+  return (await withTimeout(db.settings.get(key), 6000, DB_BLOCKED_MSG))?.value ?? ''
 }
 
 export async function setSetting(key: string, value: string) {
-  await db.settings.put({ key, value })
+  await withTimeout(db.settings.put({ key, value }), 6000, DB_BLOCKED_MSG)
 }
 
 /** Shot attiva (non archiviata) per spot + variante */
