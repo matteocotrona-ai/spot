@@ -25,6 +25,8 @@ export async function feedPage(tab: FeedTab, n: number, spots: Spot[], city: str
     const { q, round } = rotate(keywords, n)
     return commonsSearchPage(q, round * 24, 24)
   }
-  const { q, round } = rotate(POSE_QUERIES, n)
+  // pose: con una città scelta cerco pose fotografate lì
+  const queries = city ? ['street style pose', 'back view pose outfit', 'candid pose street', 'walking pose streetwear'].map((s) => `${city} ${s}`) : POSE_QUERIES
+  const { q, round } = rotate(queries, n)
   return unsplashSearch(q, round + 1, 24)
 }

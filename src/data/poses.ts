@@ -19,6 +19,11 @@ export interface Pose {
   checklist: string[]
   /** ricerca Unsplash per la foto d'esempio */
   query: string
+  /** solo pose create da te */
+  custom?: boolean
+  citta?: string
+  imageId?: string
+  createdAt?: number
 }
 
 export const POSES: Pose[] = [

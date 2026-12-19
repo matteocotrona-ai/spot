@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { Favorite, LocationPhoto, Setting, Shot, Spot, StoredImage } from '@/data/types'
+import type { Pose } from '@/data/poses'
 
 export const db = new Dexie('spot-regista') as Dexie & {
   spots: EntityTable<Spot, 'id'>
@@ -8,6 +9,7 @@ export const db = new Dexie('spot-regista') as Dexie & {
   settings: EntityTable<Setting, 'key'>
   locations: EntityTable<LocationPhoto, 'id'>
   favorites: EntityTable<Favorite, 'id'>
+  poses: EntityTable<Pose, 'id'>
 }
 
 db.version(1).stores({
@@ -30,6 +32,7 @@ db.version(2)
     }
   })
 db.version(3).stores({ spots: 'id, citta', shots: 'id, spotId, [spotId+variante]', images: 'id', settings: 'key', locations: 'id, spotId', favorites: 'id, kind' })
+db.version(4).stores({ spots: 'id, citta', shots: 'id, spotId, [spotId+variante]', images: 'id', settings: 'key', locations: 'id, spotId', favorites: 'id, kind', poses: 'id, citta' })
 
 // Se un'altra copia dell'app (vecchia versione) tiene aperto il database, l'aggiornamento resta bloccato
 export const DB_BLOCKED_MSG = 'Un’altra copia dell’app è ancora aperta e blocca i dati. Chiudi l’app dal multitasking e anche la scheda in Safari/Chrome, poi riaprila.'

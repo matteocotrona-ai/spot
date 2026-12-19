@@ -12,7 +12,7 @@ import { useImageUrl } from '@/lib/images'
 import { cn } from '@/lib/utils'
 import { haptic } from '@/hooks'
 import { SpotCard } from '@/components/SpotCard'
-import { PoseLibrary } from '@/components/PoseLibrary'
+import { OVUNQUE, PoseLibrary } from '@/components/PoseLibrary'
 import { PhotoSheet } from '@/components/PhotoSheet'
 import { Pill, SkeletonGrid, TopProgress } from '@/components/ui-kit'
 import { BackupReminder } from '@/components/SettingsSheet'
@@ -31,17 +31,20 @@ export function FeedView() {
   const [tab, setTab] = useState<FeedTab>('persone')
   const [city, setCity] = useState<string | null>(null)
   const [open, setOpen] = useState<InspoPhoto | null>(null)
-  const cities = useMemo(() => [...new Set(spots.map((s) => s.citta))].sort(), [spots])
+  const poseCities = useLiveQuery(async () => (await db.poses.toArray()).map((p) => p.citta).filter(Boolean) as string[], []) ?? []
+  const cities = useMemo(() => [...new Set([...spots.map((s) => s.citta), ...(tab === 'pose' ? poseCities : [])])].sort(), [spots, poseCities, tab])
+  // "Ovunque" vale solo per le pose
+  const effCity = city === OVUNQUE && tab !== 'pose' ? null : city
   const spotsKey = spots.map((s) => s.id).join()
 
-  const fetchPage = useCallback((n: number) => feedPage(tab, n, spots, city), [tab, city, spotsKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const fetchPage = useCallback((n: number) => feedPage(tab, n, spots, effCity === OVUNQUE ? null : effCity), [tab, effCity, spotsKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const needsKey = tab !== 'luoghi' && !unsplashKey
-  const feed = useInfinite(fetchPage, [tab, city, spotsKey, unsplashKey], appTab === 'feed' && !needsKey)
+  const feed = useInfinite(fetchPage, [tab, effCity, spotsKey, unsplashKey], appTab === 'feed' && !needsKey)
 
   const favs = useLiveQuery(() => db.favorites.where({ kind: 'photo' }).filter((f) => f.tab === tab).reverse().sortBy('createdAt'), [tab]) ?? []
-  const localSpots = spots.filter((s) => !city || s.citta === city)
+  const localSpots = spots.filter((s) => !effCity || s.citta === effCity)
   const locations = useLiveQuery(() => db.locations.toArray(), []) ?? []
-  const localLocations = locations.filter((l) => !city || spots.find((s) => s.id === l.spotId)?.citta === city)
+  const localLocations = locations.filter((l) => !effCity || spots.find((s) => s.id === l.spotId)?.citta === effCity)
   const firstLoad = feed.loading && feed.items.length === 0
 
   return (
@@ -61,13 +64,18 @@ export function FeedView() {
             </button>
           ))}
         </div>
-        {tab !== 'pose' && cities.length > 0 && (
+        {(cities.length > 0 || tab === 'pose') && (
           <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
-            <Pill active={!city} onClick={() => setCity(null)}>
+            <Pill active={!effCity} onClick={() => setCity(null)}>
               Tutte
             </Pill>
+            {tab === 'pose' && (
+              <Pill active={effCity === OVUNQUE} onClick={() => setCity(effCity === OVUNQUE ? null : OVUNQUE)}>
+                Ovunque
+              </Pill>
+            )}
             {cities.map((c) => (
-              <Pill key={c} active={city === c} onClick={() => setCity(city === c ? null : c)}>
+              <Pill key={c} active={effCity === c} onClick={() => setCity(effCity === c ? null : c)}>
                 {c}
               </Pill>
             ))}
@@ -79,7 +87,7 @@ export function FeedView() {
       <div className="space-y-6 px-4">
         <BackupReminder />
 
-        {tab === 'pose' && <PoseLibrary />}
+        {tab === 'pose' && <PoseLibrary city={effCity} cities={cities} />}
 
         {tab === 'persone' && localSpots.length > 0 && (
           <Section title="I tuoi spot">
