@@ -20,7 +20,7 @@ Le chiavi restano solo sul telefono e non finiscono nel backup ZIP.
 ## Pubblicazione su GitHub Pages
 
 1. Crea un repository su GitHub e carica il progetto sul branch `main`.
-2. Nel repository: Settings → Pages → Source: **GitHub Actions**.
+2. La prima pubblicazione crea il ramo `gh-pages`; se Pages non si attiva da solo: Settings → Pages → Deploy from a branch → `gh-pages`.
 3. Ogni push su `main` pubblica l'app su `https://<utente>.github.io/<repository>/`.
 4. Sul telefono apri quell'indirizzo in Safari/Chrome → Condividi → **Aggiungi a Home**.
 
