@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { AlertTriangle, CheckCircle2, ImagePlus, Loader2, Sparkles, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ImagePlus, Loader2, MapPin, Sparkles, XCircle } from 'lucide-react'
 import { useApp } from '@/state'
 import { useSetting, useSpots } from '@/hooks'
 import {
@@ -17,6 +17,7 @@ import {
   type Variante,
 } from '@/data/types'
 import { compressForStorage } from '@/lib/images'
+import { readPhotoMeta, type PhotoMeta } from '@/lib/exif'
 import { analyzePhoto, type Analysis } from '@/services/aiAnalyzer'
 import { geocode } from '@/services/geocode'
 import { db, uid, activeShot } from '@/storage/localDb'
@@ -83,6 +84,7 @@ export function AddSpotFlow() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [img, setImg] = useState<{ blob: Blob; thumb: Blob; url: string } | null>(null)
   const [busy, setBusy] = useState<'' | 'compress' | 'analyze' | 'locate' | 'save'>('')
+  const [meta, setMeta] = useState<PhotoMeta>({})
   const [stepDone, setStepDone] = useState(0) // passi completati: 1 compressione, 2 controllo, 3 estrazione, 4 salvataggio
   const [error, setError] = useState('')
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
@@ -111,6 +113,14 @@ export function AddSpotFlow() {
     setBusy('compress')
     setStepDone(0)
     try {
+      // GPS e data vanno letti dall'originale: la compressione li cancella
+      const m = await readPhotoMeta(file)
+      setMeta(m)
+      if (m.gps) {
+        setPos(m.gps)
+        const near = spots.filter((s) => distanceM(s, m.gps!) < 150).sort((x, y) => distanceM(x, m.gps!) - distanceM(y, m.gps!))[0]
+        if (near && !form.spotId) set({ spotId: near.id, nome: near.nome, citta: near.citta })
+      }
       const { blob, thumb } = await compressForStorage(file)
       setImg({ blob, thumb, url: URL.createObjectURL(blob) })
       setStepDone(1)
@@ -127,7 +137,7 @@ export function AddSpotFlow() {
     setBusy('analyze')
     setStepDone(1)
     try {
-      const a = await analyzePhoto(img.blob)
+      const a = await analyzePhoto(img.blob, meta.gps)
       setStepDone(2)
       setAnalysis(a)
       set({
@@ -151,9 +161,12 @@ export function AddSpotFlow() {
         checklist: a.checklist_30s.join('\n'),
         difetti: a.difetti,
       })
-      if (!form.spotId && a.luogo.nome) {
+      if (!form.spotId && a.luogo.nome && !meta.gps) {
         setBusy('locate')
-        const p = await geocode(`${a.luogo.landmark || a.luogo.nome}, ${a.luogo.citta}`)
+                const byLandmark = () => geocode(`${a.luogo.landmark || a.luogo.nome}, ${a.luogo.citta}`)
+        const byTag = () => (a.luogo_scritto ? geocode(a.luogo_scritto) : Promise.resolve(null))
+        // monumento riconosciuto con sicurezza: vale lui (il tag spesso è solo la città); altrimenti prima il tag del post
+        const p = a.luogo.sicurezza === 'alta' ? ((await byLandmark()) ?? (await byTag())) : ((await byTag()) ?? (await byLandmark()))
         if (p) {
           setPos(p)
           const near = spots.filter((s) => distanceM(s, p) < 300).sort((x, y) => distanceM(x, p) - distanceM(y, p))[0]
@@ -296,6 +309,7 @@ export function AddSpotFlow() {
   }
 
   const reset = () => {
+    setMeta({})
     setStepDone(0)
     setImg(null)
     setAnalysis(null)
@@ -344,6 +358,15 @@ export function AddSpotFlow() {
             <p className="text-[12px] text-zinc-500">{hasKey ? 'Se Gemini è occupato riprovo da solo, anche con un modello di riserva.' : 'Senza chiave Gemini puoi compilare la scheda a mano qui sotto.'}</p>
           </div>
         </div>
+
+        {img && (
+          <p className={cn('flex items-center gap-1.5 text-[13px]', meta.gps ? 'text-verified' : 'text-zinc-500')}>
+            <MapPin className="size-4 shrink-0" />
+            {meta.gps
+              ? `Posizione esatta dal GPS della foto${meta.scattata ? ` · scattata il ${meta.scattata.toLocaleDateString('it-IT')} alle ${meta.scattata.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}` : ''}`
+              : 'Questa foto non ha la posizione GPS (normale per screenshot e foto dai social): la cerco dal nome del luogo.'}
+          </p>
+        )}
 
         {img && (busy || stepDone > 1) && <Stepper done={stepDone} active={busy} />}
 
@@ -422,7 +445,7 @@ export function AddSpotFlow() {
               </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <p className="text-[12px] text-zinc-400">Trascina il pin dove stava il fotografo</p>
+                  <p className="text-[12px] text-zinc-400">{meta.gps ? 'Punto preso dal GPS della foto (puoi spostarlo)' : 'Trascina il pin dove stava il fotografo'}</p>
                   <button onClick={locateManual} disabled={!form.nome || !form.citta || !!busy} className="text-[13px] text-shutter disabled:opacity-40">
                     {busy === 'locate' ? 'Cerco…' : 'Trova sulla mappa'}
                   </button>

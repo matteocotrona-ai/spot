@@ -8,6 +8,7 @@ const bool = z.preprocess((v) => (typeof v === 'string' ? v.toLowerCase() === 't
 export const AnalysisSchema = z.object({
   accettata: bool,
   persona: bool,
+  luogo_scritto: str,
   motivi_scarto: z.array(z.string()).catch([]),
   avvisi: z.array(z.string()).catch([]),
   luogo: z.object({
@@ -39,6 +40,7 @@ Analizza la foto allegata e rispondi SOLO con un oggetto JSON con questa forma e
 {
  "accettata": boolean,
  "persona": boolean (true se nella foto c'è almeno una persona in posa),
+ "luogo_scritto": string (se è uno screenshot: il luogo scritto nel post, cioè il tag posizione sotto il nome utente, la didascalia o gli hashtag di luogo, copiato così com'è; altrimenti ""),
  "motivi_scarto": string[],
  "avvisi": string[],
  "luogo": {"nome": string, "citta": string, "landmark": string (nome ufficiale in inglese, es. "Tower Bridge"), "sicurezza": "alta"|"media"|"bassa", "accessibilita": "pubblico"|"privato"|"pagamento", "timezone": string (IANA, es. "Europe/Rome")},
@@ -66,9 +68,10 @@ Se sembra un fotomontaggio o un'immagine generata, NON scartare: aggiungi un avv
 variante: "candid" se la posa è candid/profilo; altrimenti "giorno" o "notte" (sera, tramonto, blue hour = "notte").
 Tutti i testi in italiano, brevi e pratici. Se non sei sicuro del luogo usa sicurezza "bassa" e lascia "nome" con la tua ipotesi migliore.`
 
-export async function analyzePhoto(image: Blob): Promise<Analysis> {
+export async function analyzePhoto(image: Blob, gps?: { lat: number; lng: number }): Promise<Analysis> {
   const data = await blobToBase64(image)
-  const raw = await generateJson([{ text: PROMPT }, { inline_data: { mime_type: image.type || 'image/jpeg', data } }])
+  const hint = gps ? `\nDai metadati GPS la foto è stata scattata esattamente a lat ${gps.lat.toFixed(5)}, lng ${gps.lng.toFixed(5)}: usalo per riconoscere il luogo e la città.` : ''
+  const raw = await generateJson([{ text: PROMPT + hint }, { inline_data: { mime_type: image.type || 'image/jpeg', data } }])
   const parsed = AnalysisSchema.safeParse(Array.isArray(raw) ? raw[0] : raw)
   if (!parsed.success) throw new Error('La scheda restituita da Gemini è incompleta. Riprova.')
   return parsed.data
