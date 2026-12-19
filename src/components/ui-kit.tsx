@@ -131,3 +131,23 @@ export function Empty({ title, text, action }: { title: string; text: string; ac
     </div>
   )
 }
+
+/** Barra di caricamento sottile e fluida (indeterminata) */
+export function TopProgress({ active, className }: { active: boolean; className?: string }) {
+  return (
+    <div className={cn('h-0.5 w-full overflow-hidden rounded-full transition-opacity', active ? 'opacity-100' : 'opacity-0', className)} aria-hidden={!active}>
+      <div className="progress-indeterminate h-full w-1/3 rounded-full bg-shutter" />
+    </div>
+  )
+}
+
+/** Card 9:16 vuote mentre i risultati arrivano */
+export function SkeletonGrid({ n = 4 }: { n?: number }) {
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {Array.from({ length: n }).map((_, i) => (
+        <div key={i} className="aspect-[9/16] animate-pulse rounded-2xl bg-white/6" />
+      ))}
+    </div>
+  )
+}

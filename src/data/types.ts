@@ -71,6 +71,23 @@ export interface StoredImage {
   thumb: Blob
 }
 
+/** Foto di un luogo senza persona (non occupa i 3 posti Giorno/Notte/Candid) */
+export interface LocationPhoto {
+  id: string
+  spotId: string
+  imageId: string
+  createdAt: number
+}
+
+/** Preferito: una posa della libreria o una foto del feed */
+export interface Favorite {
+  id: string
+  kind: 'pose' | 'photo'
+  tab?: 'persone' | 'luoghi' | 'pose'
+  data: string // JSON della foto (per kind=photo)
+  createdAt: number
+}
+
 export interface Setting {
   key: string
   value: string

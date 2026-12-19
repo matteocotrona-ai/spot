@@ -83,6 +83,7 @@ export function AddSpotFlow() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [img, setImg] = useState<{ blob: Blob; thumb: Blob; url: string } | null>(null)
   const [busy, setBusy] = useState<'' | 'compress' | 'analyze' | 'locate' | 'save'>('')
+  const [stepDone, setStepDone] = useState(0) // passi completati: 1 compressione, 2 controllo, 3 estrazione, 4 salvataggio
   const [error, setError] = useState('')
   const [analysis, setAnalysis] = useState<Analysis | null>(null)
   const [form, setForm] = useState<Form>(EMPTY)
@@ -108,9 +109,11 @@ export function AddSpotFlow() {
     setError('')
     setAnalysis(null)
     setBusy('compress')
+    setStepDone(0)
     try {
       const { blob, thumb } = await compressForStorage(file)
       setImg({ blob, thumb, url: URL.createObjectURL(blob) })
+      setStepDone(1)
     } catch {
       setError('Non riesco a leggere questa immagine. Prova con un altro file (JPG, PNG o HEIC).')
     } finally {
@@ -122,8 +125,10 @@ export function AddSpotFlow() {
     if (!img) return
     setError('')
     setBusy('analyze')
+    setStepDone(1)
     try {
       const a = await analyzePhoto(img.blob)
+      setStepDone(2)
       setAnalysis(a)
       set({
         nome: form.spotId ? form.nome : a.luogo.nome,
@@ -155,11 +160,51 @@ export function AddSpotFlow() {
           if (near) set({ spotId: near.id })
         }
       }
+      setStepDone(3)
     } catch (e) {
       setError((e as Error).message)
     } finally {
       setBusy('')
     }
+  }
+
+  /** Salva la foto come "solo luogo": non occupa i 3 posti Giorno/Notte/Candid */
+  const saveLocation = async () => {
+    if (!img || !canSave) return
+    setBusy('save')
+    try {
+      const spotId = form.spotId || (await createSpot())
+      const imageId = uid()
+      await db.images.add({ id: imageId, blob: img.blob, thumb: img.thumb })
+      await db.locations.add({ id: uid(), spotId, imageId, createdAt: Date.now() })
+      setStepDone(4)
+      reset()
+      setTab('mappa')
+      openSpot(spotId)
+    } catch (e) {
+      setError(`Salvataggio non riuscito: ${(e as Error).message}`)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const createSpot = async () => {
+    const id = uid()
+    await db.spots.add({
+      id,
+      citta: form.citta.trim(),
+      nome: form.nome.trim(),
+      lat: pos!.lat,
+      lng: pos!.lng,
+      accessibilita: form.accessibilita,
+      verificato: false,
+      pianoB: '',
+      note: '',
+      timezone: form.timezone,
+      landmark: analysis?.luogo.landmark || undefined,
+      createdAt: Date.now(),
+    })
+    return id
   }
 
   const locateManual = async () => {
@@ -251,6 +296,7 @@ export function AddSpotFlow() {
   }
 
   const reset = () => {
+    setStepDone(0)
     setImg(null)
     setAnalysis(null)
     setForm(EMPTY)
@@ -299,6 +345,8 @@ export function AddSpotFlow() {
           </div>
         </div>
 
+        {img && (busy || stepDone > 1) && <Stepper done={stepDone} active={busy} />}
+
         {error && <p className="rounded-xl bg-red-500/12 px-3.5 py-3 text-[13px] text-red-300">{error}</p>}
 
         <AnimatePresence>
@@ -321,7 +369,17 @@ export function AddSpotFlow() {
                   <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {a}
                 </p>
               ))}
-              {!analysis.accettata && <p className="mt-2 text-[12px] text-zinc-400">Puoi salvarla comunque se pensi che l’AI abbia sbagliato.</p>}
+              {!analysis.persona ? (
+                <div className="mt-3 space-y-2 rounded-xl bg-white/5 p-3">
+                  <p className="text-[13px] text-zinc-200">Nessuna persona nella foto: è uno scatto di solo luogo. Lo salvo a parte (non occupa Giorno/Notte/Candid) e lo trovi in Feed → Solo Luoghi.</p>
+                  <button onClick={saveLocation} disabled={!canSave || !!busy} className="h-10 w-full rounded-xl bg-white text-[14px] font-semibold text-ink disabled:opacity-40">
+                    Salva come solo luogo
+                  </button>
+                  {!canSave && <p className="text-[12px] text-zinc-500">Prima scegli lo spot o la posizione qui sotto.</p>}
+                </div>
+              ) : (
+                !analysis.accettata && <p className="mt-2 text-[12px] text-zinc-400">Puoi salvarla comunque se pensi che l’AI abbia sbagliato.</p>
+              )}
             </motion.div>
           )}
         </AnimatePresence>
@@ -474,6 +532,29 @@ export function AddSpotFlow() {
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
+  )
+}
+
+const STEPS = ['Compressione immagine', 'Controllo qualità', 'Estrazione posa e impostazioni', 'Salvataggio']
+
+/** Avanzamento a passi reali dell'analisi */
+function Stepper({ done, active }: { done: number; active: string }) {
+  const current = active === 'compress' ? 0 : active === 'analyze' ? 1 : active === 'locate' ? 2 : active === 'save' ? 3 : -1
+  const pct = Math.min(100, ((done + (current >= 0 ? 0.5 : 0)) / STEPS.length) * 100)
+  return (
+    <div className="space-y-2.5 rounded-2xl bg-white/5 p-3.5">
+      <div className="h-1 overflow-hidden rounded-full bg-white/10">
+        <motion.div className="h-full rounded-full bg-shutter" animate={{ width: `${pct}%` }} transition={{ duration: 0.4 }} />
+      </div>
+      <ol className="grid grid-cols-4 gap-1.5">
+        {STEPS.map((s, i) => (
+          <li key={s} className={cn('text-[11px] leading-tight', i < done ? 'text-verified' : i === current ? 'text-white' : 'text-zinc-500')}>
+            {i === current && <Loader2 className="mb-0.5 size-3 animate-spin" />}
+            {s}
+          </li>
+        ))}
+      </ol>
     </div>
   )
 }

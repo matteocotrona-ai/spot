@@ -13,6 +13,15 @@ export interface InspoTarget {
   spotId?: string
 }
 
+export interface RefTarget {
+  imageId?: string
+  url?: string
+  titolo: string
+  grande: string
+  sotto: string
+  righe: string[]
+}
+
 export interface AddDraft {
   blob?: Blob
   spotId?: string
@@ -24,8 +33,8 @@ interface AppState {
   setTab: (t: Tab) => void
   spotId: string | null
   openSpot: (id: string | null) => void
-  referenceShotId: string | null
-  openReference: (id: string | null) => void
+  reference: RefTarget | null
+  openReference: (r: RefTarget | null) => void
   inspiration: InspoTarget | null
   openInspiration: (t: InspoTarget | null) => void
   draft: AddDraft | null
@@ -42,7 +51,7 @@ const Ctx = createContext<AppState | null>(null)
 export function AppProvider({ children }: { children: ReactNode }) {
   const [tab, setTab] = useState<Tab>('mappa')
   const [spotId, openSpot] = useState<string | null>(null)
-  const [referenceShotId, openReference] = useState<string | null>(null)
+  const [reference, openReference] = useState<RefTarget | null>(null)
   const [inspiration, openInspiration] = useState<InspoTarget | null>(null)
   const [draft, setDraft] = useState<AddDraft | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -52,7 +61,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setTab,
     spotId,
     openSpot,
-    referenceShotId,
+    reference,
     openReference,
     inspiration,
     openInspiration,

@@ -18,7 +18,7 @@ const Candidate = z.object({
 
 export type Candidate = z.infer<typeof Candidate> & { coordFonte: 'osm' | 'ai' }
 
-export async function proposeSpots(citta: string, esclusi: string[], quanti: number): Promise<{ candidati: Candidate[]; timezone: string }> {
+export async function proposeSpots(citta: string, esclusi: string[], quanti: number, onProgress?: (fatto: number, totale: number) => void): Promise<{ candidati: Candidate[]; timezone: string }> {
   const raw = await generateJson(
     [
       {
@@ -34,11 +34,13 @@ Testi in italiano.`,
   const parsed = z.object({ timezone: z.string().catch(''), candidati: z.array(Candidate) }).safeParse(raw)
   if (!parsed.success) throw new Error('Gemini ha restituito una lista incompleta. Riprova.')
   const out: Candidate[] = []
+  onProgress?.(0, parsed.data.candidati.length)
   for (const c of parsed.data.candidati) {
     const osm = await geocode(`${c.landmark || c.nome}, ${citta}`)
     // Uso OpenStreetMap solo se è vicino all'ipotesi dell'AI (stesso posto)
     if (osm && distanceM(osm, c) < 1500) out.push({ ...c, ...(distanceM(osm, c) > 400 ? osm : {}), coordFonte: 'osm' })
     else out.push({ ...c, coordFonte: 'ai' })
+    onProgress?.(out.length, parsed.data.candidati.length)
   }
   return { candidati: out, timezone: parsed.data.timezone }
 }

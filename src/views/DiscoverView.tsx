@@ -8,13 +8,14 @@ import { proposeSpots, type Candidate } from '@/services/discover'
 import { db, uid } from '@/storage/localDb'
 import { ACCESSO_LABEL, VARIANTE_LABEL } from '@/data/types'
 import { deviceTz } from '@/lib/light'
-import { Empty, PrimaryButton, inputCls } from '@/components/ui-kit'
+import { Empty, PrimaryButton, SkeletonGrid, inputCls } from '@/components/ui-kit'
 
 export function DiscoverView() {
   const spots = useSpots()
   const { openInspiration, focusMap, openSpot } = useApp()
   const [citta, setCitta] = useState('')
   const [busy, setBusy] = useState(false)
+  const [prog, setProg] = useState<{ fatto: number; totale: number } | null>(null)
   const [error, setError] = useState('')
   const [list, setList] = useState<Candidate[]>([])
   const [tz, setTz] = useState('')
@@ -27,7 +28,8 @@ export function DiscoverView() {
     setError('')
     try {
       const esistenti = spots.filter((s) => s.citta.toLowerCase() === c.toLowerCase()).map((s) => s.nome)
-      const r = await proposeSpots(c, esistenti, esistenti.length >= 15 ? 6 : 12)
+      setProg(null)
+      const r = await proposeSpots(c, esistenti, esistenti.length >= 15 ? 6 : 12, (fatto, totale) => setProg({ fatto, totale }))
       setList(r.candidati)
       setTz(r.timezone)
       setCityOfList(c)
@@ -89,7 +91,19 @@ export function DiscoverView() {
             Proponi
           </PrimaryButton>
         </form>
-        {busy && <p className="text-[13px] text-zinc-400">Chiedo a Gemini e controllo le posizioni su OpenStreetMap. Ci vuole circa mezzo minuto.</p>}
+        {busy && (
+          <div className="space-y-2">
+            <div className="h-1 overflow-hidden rounded-full bg-white/10">
+              {prog ? (
+                <motion.div className="h-full rounded-full bg-shutter" animate={{ width: `${20 + (prog.fatto / Math.max(prog.totale, 1)) * 80}%` }} />
+              ) : (
+                <div className="progress-indeterminate h-full w-1/3 rounded-full bg-shutter" />
+              )}
+            </div>
+            <p className="tnum text-[13px] text-zinc-400">{prog ? `Verifico le posizioni su OpenStreetMap: ${prog.fatto}/${prog.totale}` : 'Gemini sta scegliendo gli spot…'}</p>
+            <SkeletonGrid n={2} />
+          </div>
+        )}
         {error && <p className="rounded-xl bg-red-500/12 px-3.5 py-3 text-[13px] text-red-300">{error}</p>}
 
         {list.length === 0 && !busy ? (

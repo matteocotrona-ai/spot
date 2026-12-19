@@ -45,13 +45,13 @@ export async function flickrNear(lat: number, lng: number): Promise<InspoPhoto[]
     }))
 }
 
-export async function unsplashSearch(query: string): Promise<InspoPhoto[]> {
+export async function unsplashSearch(query: string, page = 1, perPage = 20): Promise<InspoPhoto[]> {
   const key = await getSetting('unsplashKey')
   if (!key || !query) return []
-  const res = await fetch(`https://api.unsplash.com/search/photos?orientation=portrait&per_page=20&query=${encodeURIComponent(query)}`, {
+  const res = await fetch(`https://api.unsplash.com/search/photos?orientation=portrait&per_page=${perPage}&page=${page}&query=${encodeURIComponent(query)}`, {
     headers: { Authorization: `Client-ID ${key}`, 'Accept-Version': 'v1' },
   })
-  if (!res.ok) throw new Error(res.status === 401 ? 'Chiave Unsplash non valida.' : 'Unsplash non risponde.')
+  if (!res.ok) throw new Error(res.status === 401 ? 'Chiave Unsplash non valida.' : res.status === 403 ? 'Limite Unsplash raggiunto (50 richieste all’ora con la chiave gratuita). Riprova più tardi.' : 'Unsplash non risponde.')
   const data = await res.json()
   type U = { id: string; urls: { small: string; regular: string }; user: { name: string }; links: { html: string } }
   return (data.results as U[]).map((u) => ({
@@ -77,7 +77,7 @@ export async function fetchBlob(url: string): Promise<Blob | null> {
 type CommonsPage = { pageid: number; title: string; index?: number; imageinfo?: { thumburl: string; width: number; height: number; descriptionurl: string; extmetadata?: { Artist?: { value: string } } }[] }
 
 async function commonsQuery(params: Record<string, string>, keyword: string): Promise<InspoPhoto[]> {
-  const p = new URLSearchParams({ action: 'query', format: 'json', origin: '*', prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiextmetadatafilter: 'Artist', iiurlwidth: '720', ...params })
+  const p = new URLSearchParams({ action: 'query', format: 'json', origin: '*', prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiextmetadatafilter: 'Artist', iiurlwidth: '330', ...params })
   const res = await fetch(`https://commons.wikimedia.org/w/api.php?${p}`)
   if (!res.ok) throw new Error('Wikimedia non risponde.')
   const data = await res.json()
@@ -97,12 +97,17 @@ async function commonsQuery(params: Record<string, string>, keyword: string): Pr
       return {
         id: `wm-${pg.pageid}`,
         thumb: i.thumburl,
-        full: i.thumburl,
+        full: i.thumburl.replace(/\/\d+px-/, '/1280px-'),
         autore: (i.extmetadata?.Artist?.value ?? 'Wikimedia').replace(/<[^>]+>/g, '').trim().slice(0, 40) || 'Wikimedia',
         pagina: i.descriptionurl,
         fonte: 'Wikimedia' as const,
       }
     })
+}
+
+/** Una pagina di risultati Wikimedia per parola chiave (per lo scroll infinito) */
+export async function commonsSearchPage(keyword: string, offset: number, limit = 30): Promise<InspoPhoto[]> {
+  return commonsQuery({ generator: 'search', gsrsearch: `${keyword} filetype:bitmap`, gsrnamespace: '6', gsrlimit: String(limit), gsroffset: String(offset) }, '')
 }
 
 /** Foto libere di Wikimedia Commons: per nome del luogo e scattate entro 400 m (senza chiave) */

@@ -1,11 +1,13 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Setting, Shot, Spot, StoredImage } from '@/data/types'
+import type { Favorite, LocationPhoto, Setting, Shot, Spot, StoredImage } from '@/data/types'
 
 export const db = new Dexie('spot-regista') as Dexie & {
   spots: EntityTable<Spot, 'id'>
   shots: EntityTable<Shot, 'id'>
   images: EntityTable<StoredImage, 'id'>
   settings: EntityTable<Setting, 'key'>
+  locations: EntityTable<LocationPhoto, 'id'>
+  favorites: EntityTable<Favorite, 'id'>
 }
 
 db.version(1).stores({
@@ -27,6 +29,7 @@ db.version(2)
       await tx.table('spots').delete(id)
     }
   })
+db.version(3).stores({ spots: 'id, citta', shots: 'id, spotId, [spotId+variante]', images: 'id', settings: 'key', locations: 'id, spotId', favorites: 'id, kind' })
 
 // Se un'altra copia dell'app (vecchia versione) tiene aperto il database, l'aggiornamento resta bloccato
 export const DB_BLOCKED_MSG = 'Un’altra copia dell’app è ancora aperta e blocca i dati. Chiudi l’app dal multitasking e anche la scheda in Safari/Chrome, poi riaprila.'
@@ -65,8 +68,10 @@ export async function activeShot(spotId: string, variante: Shot['variante']) {
 
 export async function deleteSpot(spotId: string) {
   const shots = await db.shots.where({ spotId }).toArray()
-  await db.transaction('rw', db.spots, db.shots, db.images, async () => {
-    await db.images.bulkDelete(shots.map((s) => s.imageId).filter(Boolean) as string[])
+  const locs = await db.locations.where({ spotId }).toArray()
+  await db.transaction('rw', [db.spots, db.shots, db.images, db.locations], async () => {
+    await db.images.bulkDelete([...(shots.map((s) => s.imageId).filter(Boolean) as string[]), ...locs.map((l) => l.imageId)])
+    await db.locations.bulkDelete(locs.map((l) => l.id))
     await db.shots.bulkDelete(shots.map((s) => s.id))
     await db.spots.delete(spotId)
   })

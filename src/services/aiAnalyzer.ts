@@ -7,6 +7,7 @@ const bool = z.preprocess((v) => (typeof v === 'string' ? v.toLowerCase() === 't
 
 export const AnalysisSchema = z.object({
   accettata: bool,
+  persona: bool,
   motivi_scarto: z.array(z.string()).catch([]),
   avvisi: z.array(z.string()).catch([]),
   luogo: z.object({
@@ -37,6 +38,7 @@ const PROMPT = `Sei il filtro qualità e il direttore della fotografia di un arc
 Analizza la foto allegata e rispondi SOLO con un oggetto JSON con questa forma esatta:
 {
  "accettata": boolean,
+ "persona": boolean (true se nella foto c'è almeno una persona in posa),
  "motivi_scarto": string[],
  "avvisi": string[],
  "luogo": {"nome": string, "citta": string, "landmark": string (nome ufficiale in inglese, es. "Tower Bridge"), "sicurezza": "alta"|"media"|"bassa", "accessibilita": "pubblico"|"privato"|"pagamento", "timezone": string (IANA, es. "Europe/Rome")},
@@ -59,6 +61,7 @@ Regole di stile dell'archivio:
 - Sfondo: un solo elemento iconico e riconoscibile, pulito.
 Scarta (accettata=false, con motivi brevi) se: luogo non riconoscibile; corpo tagliato male o scarpe tagliate/al buio; grafica posteriore coperta (zaino, capelli, braccio) o tagliata; outfit che si confonde con lo sfondo; luce illeggibile; posa frontale rigida; luogo chiaramente privato.
 Spesso la foto è uno screenshot di Instagram, Pinterest o TikTok: ignora l'interfaccia dell'app (icone, testo, barre) e valuta solo la foto. Non scartare per il formato se la foto dentro lo screenshot è verticale.
+REGOLA PERSONA: le foto valide dell'archivio hanno sempre una persona in posa integrata nella scena. Se non c'è nessuna persona metti persona=false, accettata=false e come motivo "Nessuna persona: solo location" (compila comunque luogo, luce, posizione del fotografo e ottica).
 Se sembra un fotomontaggio o un'immagine generata, NON scartare: aggiungi un avviso.
 variante: "candid" se la posa è candid/profilo; altrimenti "giorno" o "notte" (sera, tramonto, blue hour = "notte").
 Tutti i testi in italiano, brevi e pratici. Se non sei sicuro del luogo usa sicurezza "bassa" e lascia "nome" con la tua ipotesi migliore.`

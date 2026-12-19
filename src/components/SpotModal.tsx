@@ -15,6 +15,7 @@ import { LightStrip, Pill, PrimaryButton, SecondaryButton, ShotFrame, StatusBadg
 export function SpotModal() {
   const { spotId, openSpot, openReference, openInspiration, startAdd } = useApp()
   const spot = useLiveQuery(() => (spotId ? db.spots.get(spotId) : undefined), [spotId])
+  const locations = useLiveQuery(() => (spotId ? db.locations.where({ spotId }).toArray() : []), [spotId]) ?? []
   const shots = useLiveQuery(() => (spotId ? db.shots.where({ spotId }).filter((s) => !s.archiviata).toArray() : []), [spotId]) ?? []
   const [variante, setVariante] = useState<Variante>('giorno')
   const [checked, setChecked] = useState<Set<number>>(new Set())
@@ -116,6 +117,17 @@ export function SpotModal() {
                   ))}
                 </div>
 
+                {locations.length > 0 && (
+                  <div className="mt-4 px-5">
+                    <p className="mb-2 text-[12px] text-zinc-400">Foto del luogo (senza persona)</p>
+                    <div className="no-scrollbar flex gap-2 overflow-x-auto">
+                      {locations.map((l) => (
+                        <ShotFrame key={l.id} imageId={l.imageId} className="w-20 shrink-0 rounded-xl" />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="mt-5 space-y-5 px-5">
                   {shot ? (
                     <>
@@ -214,7 +226,7 @@ export function SpotModal() {
                 <PrimaryButton onClick={go}>
                   <Navigation className="size-4.5" /> Portami lì
                 </PrimaryButton>
-                <SecondaryButton disabled={!shot?.imageId} onClick={() => shot && openReference(shot.id)}>
+                <SecondaryButton disabled={!shot?.imageId} onClick={() => shot && openReference({ imageId: shot.imageId, titolo: spot.nome, grande: shot.focale, sotto: `${shot.esposizione || '0 EV'} · ${LUCE_LABEL[shot.luce]}`, righe: [shot.posizioneFotografo, shot.posizioneSoggetto].filter(Boolean) })}>
                   <Maximize2 className="size-4.5" /> Riferimento
                 </SecondaryButton>
               </div>
