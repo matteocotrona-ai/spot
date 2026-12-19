@@ -98,8 +98,7 @@ function SettingsBody() {
 
       <section className="space-y-4">
         <h3 className="text-[15px] font-semibold">Foto di ispirazione</h3>
-        <KeyField k="flickrKey" label="Chiave Flickr" help="Richiedi una chiave non commerciale" href="https://www.flickr.com/services/apps/create/apply/" />
-        <KeyField k="unsplashKey" label="Access Key Unsplash" help="Crea un’app su Unsplash Developers" href="https://unsplash.com/oauth/applications" />
+        <KeyField k="unsplashKey" label="Access Key Unsplash (quella normale, non la Secret)" help="Crea un’app su Unsplash Developers" href="https://unsplash.com/oauth/applications" />
       </section>
 
       <section className="space-y-3">

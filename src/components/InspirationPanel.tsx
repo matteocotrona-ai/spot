@@ -105,7 +105,7 @@ export function InspirationPanel() {
 
                 {noKeys && (
                   <button onClick={() => (openInspiration(null), setSettingsOpen(true))} className="w-full rounded-2xl bg-white/5 p-3 text-left text-[13px] text-zinc-400">
-                    Qui sotto vedi foto libere di Wikimedia scattate in questo punto. Con una chiave Flickr o Unsplash (Impostazioni) ne arrivano molte di più.
+                    Qui sotto vedi foto libere di Wikimedia scattate in questo punto. Con la chiave Unsplash (Impostazioni) arrivano anche foto di persone in posa.
                   </button>
                 )}
                 {(
